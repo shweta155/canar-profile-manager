@@ -350,8 +350,9 @@ import ws from "ws";
 import fs from "fs";
 import path from "path";
 async function ensureLocalSchema() {
-  if (!pgliteClient) return;
-  await pgliteClient.exec(`
+  const exec = pgliteClient ? (sqlText) => pgliteClient.exec(sqlText) : pool ? (sqlText) => pool.query(sqlText) : null;
+  if (!exec) return;
+  await exec(`
     CREATE TABLE IF NOT EXISTS users (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       email varchar(255) NOT NULL UNIQUE,
@@ -431,10 +432,10 @@ async function ensureLocalSchema() {
     );
 
   `);
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
 }
 var databaseUrl, pool, pgliteClient, db;
 var init_db = __esm({

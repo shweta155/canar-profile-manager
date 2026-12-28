@@ -38,9 +38,14 @@ if (databaseUrl) {
 }
 
 export async function ensureLocalSchema() {
-  if (!pgliteClient) return;
+  const exec = pgliteClient
+    ? (sqlText: string) => pgliteClient!.exec(sqlText)
+    : pool
+      ? (sqlText: string) => pool!.query(sqlText)
+      : null;
+  if (!exec) return;
 
-  await pgliteClient.exec(`
+  await exec(`
     CREATE TABLE IF NOT EXISTS users (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       email varchar(255) NOT NULL UNIQUE,
@@ -120,10 +125,10 @@ export async function ensureLocalSchema() {
     );
 
   `);
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
+  await exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
 }
 
 export { pool, db, pgliteClient };
