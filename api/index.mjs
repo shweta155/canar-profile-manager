@@ -1,20 +1,17 @@
 var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
 };
-
-// api/handler.ts
-import express from "express";
-
-// server/routes.ts
-import { raw } from "express";
-import { createServer } from "node:http";
-import path3 from "node:path";
-import fs3 from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { z as z6 } from "zod";
-import { eq as eq4, or, and as and4 } from "drizzle-orm";
 
 // shared/schema.ts
 var schema_exports = {};
@@ -62,271 +59,420 @@ import {
   uuid
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
-var users = pgTable("users", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  password: text("password").notNull(),
-  username: varchar("username", { length: 100 }),
-  createdAt: timestamp("created_at").defaultNow()
-});
-var subscriptions = pgTable(
-  "subscriptions",
-  {
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    planType: varchar("plan_type", { length: 20 }).notNull(),
-    // 'Basic' or 'Premium'
-    creditsAllocated: integer("credits_allocated").notNull(),
-    creditsRemaining: integer("credits_remaining").notNull(),
-    cancelAtEnd: boolean("cancel_at_end").notNull().default(false),
-    demo: boolean("demo").default(false).notNull(),
-    active: boolean("active").default(true),
-    startDate: timestamp("start_date").defaultNow(),
-    endDate: timestamp("end_date"),
-    createdAt: timestamp("created_at").defaultNow()
-  },
-  (table) => [
-    uniqueIndex("one_active").on(table.userId).where(sql`active`)
-  ]
-);
-var creditPurchases = pgTable("credit_purchases", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-  credits: integer("credits").notNull(),
-  amount: integer("amount").notNull(),
-  // Amount in paise
-  checkoutId: uuid("checkout_id").references(() => checkouts.id),
-  paymentIntent: text("payment_intent"),
-  purchaseDate: timestamp("purchase_date").defaultNow()
-}, (t) => [
-  uniqueIndex("credit_purchase_checkout").on(t.checkoutId),
-  uniqueIndex("credit_purchase_payment").on(t.paymentIntent)
-]);
-var profiles = pgTable("profiles", {
-  id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull().unique(),
-  name: varchar("name", { length: 255 }),
-  email: varchar("email", { length: 255 }),
-  phone: text("phone"),
-  location: text("location"),
-  title: text("title"),
-  linkedin: text("linkedin"),
-  website: text("website"),
-  github: text("github"),
-  bio: text("bio"),
-  photoUrl: text("photo_url"),
-  cvUrl: text("cv_url"),
-  shareSlug: varchar("share_slug", { length: 100 }).unique(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-  createdAt: timestamp("created_at").defaultNow()
-});
-var education = pgTable(
-  "education",
-  {
-    fingerprint: text("fingerprint"),
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    specialization: text("specialization"),
-    startYear: integer("start_year"),
-    endYear: integer("end_year"),
-    pursuing: boolean("pursuing").default(false),
-    degree: varchar("degree", { length: 255 }),
-    university: varchar("university", { length: 255 }),
-    duration: varchar("duration", { length: 100 }),
-    cgpa: varchar("cgpa", { length: 10 }),
-    cgpaScale: varchar("cgpa_scale", { length: 10 }),
-    percentage: varchar("percentage", { length: 10 }),
-    createdAt: timestamp("created_at").defaultNow()
-  },
-  (table) => [uniqueIndex("unique_education").on(table.userId, table.fingerprint)]
-);
-var projects = pgTable(
-  "projects",
-  {
-    fingerprint: text("fingerprint"),
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    name: varchar("name", { length: 255 }),
-    role: varchar("role", { length: 100 }),
-    description: text("description"),
-    technologies: text("technologies"),
-    link: text("link"),
-    githubUrl: text("github_url"),
-    startDate: varchar("start_date", { length: 20 }),
-    endDate: varchar("end_date", { length: 20 }),
-    duration: varchar("duration", { length: 100 }),
-    createdAt: timestamp("created_at").defaultNow()
-  },
-  (table) => [uniqueIndex("unique_projects").on(table.userId, table.fingerprint)]
-);
-var skills = pgTable(
-  "skills",
-  {
-    fingerprint: text("fingerprint"),
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    name: varchar("name", { length: 100 }),
-    proficiency: varchar("proficiency", { length: 50 }),
-    // 'Beginner', 'Intermediate', 'Advanced', 'Expert'
-    createdAt: timestamp("created_at").defaultNow()
-  },
-  (table) => [uniqueIndex("unique_skills").on(table.userId, table.fingerprint)]
-);
-var experiences = pgTable(
-  "experiences",
-  {
-    fingerprint: text("fingerprint"),
-    id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
-    role: varchar("role", { length: 255 }),
-    company: varchar("company", { length: 255 }),
-    employmentType: varchar("employment_type", { length: 50 }),
-    location: varchar("location", { length: 150 }),
-    startDate: varchar("start_date", { length: 20 }),
-    endDate: varchar("end_date", { length: 20 }),
-    currentlyWorking: boolean("currently_working").default(false),
-    duration: varchar("duration", { length: 100 }),
-    description: text("description"),
-    createdAt: timestamp("created_at").defaultNow()
-  },
-  (table) => [uniqueIndex("unique_experiences").on(table.userId, table.fingerprint)]
-);
-var checkouts = pgTable(
-  "checkouts",
-  {
-    id: uuid("id").defaultRandom().primaryKey(),
-    userId: uuid("user_id").notNull().references(() => users.id),
-    product: text("product").notNull(),
-    amount: integer("amount").notNull(),
-    currency: text("currency").notNull().default("INR"),
-    credits: integer("credits").notNull(),
-    status: text("status").notNull().default("pending"),
-    previousId: uuid("previous_id"),
-    provider: text("provider"),
-    sessionId: text("session_id"),
-    paymentIntent: text("payment_intent"),
-    subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
-    settledAt: timestamp("settled_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
-  },
-  (t) => [
-    uniqueIndex("pending_order").on(t.userId, t.product).where(sql`status='pending'`),
-    uniqueIndex("checkout_session").on(t.sessionId),
-    uniqueIndex("checkout_payment").on(t.paymentIntent),
-    uniqueIndex("checkout_subscription").on(t.subscriptionId),
-    uniqueIndex("one_stripe_checkout").on(t.userId).where(sql`provider='stripe_test' AND status IN ('creating','open','processing','review')`)
-  ]
-);
-var stripeEvents = pgTable("stripe_events", {
-  eventId: text("event_id").primaryKey(),
-  checkoutId: uuid("checkout_id").notNull().references(() => checkouts.id),
-  eventType: text("event_type").notNull(),
-  receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull()
-});
-var saveRequests = pgTable(
-  "save_requests",
-  {
-    userId: uuid("user_id").notNull().references(() => users.id),
-    requestId: uuid("request_id").notNull(),
-    digest: text("digest").notNull()
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.requestId] })]
-);
-var files = pgTable("uploaded_files", {
-  url: text("url").primaryKey(),
-  userId: uuid("user_id").notNull().references(() => users.id),
-  kind: text("kind").notNull()
-});
-var usersRelations = relations(users, ({ one, many }) => ({
-  subscriptions: many(subscriptions),
-  profile: one(profiles),
-  education: many(education),
-  projects: many(projects),
-  skills: many(skills),
-  experiences: many(experiences),
-  creditPurchases: many(creditPurchases)
-}));
-var subscriptionsRelations = relations(subscriptions, ({ one }) => ({
-  user: one(users, { fields: [subscriptions.userId], references: [users.id] })
-}));
-var profilesRelations = relations(profiles, ({ one }) => ({
-  user: one(users, { fields: [profiles.userId], references: [users.id] })
-}));
-var educationRelations = relations(education, ({ one }) => ({
-  user: one(users, { fields: [education.userId], references: [users.id] })
-}));
-var projectsRelations = relations(projects, ({ one }) => ({
-  user: one(users, { fields: [projects.userId], references: [users.id] })
-}));
-var skillsRelations = relations(skills, ({ one }) => ({
-  user: one(users, { fields: [skills.userId], references: [users.id] })
-}));
-var experiencesRelations = relations(experiences, ({ one }) => ({
-  user: one(users, { fields: [experiences.userId], references: [users.id] })
-}));
-var creditPurchasesRelations = relations(creditPurchases, ({ one }) => ({
-  user: one(users, { fields: [creditPurchases.userId], references: [users.id] })
-}));
-var insertUserSchema = createInsertSchema(users).omit({
-  id: true,
-  createdAt: true
-});
-var insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
-  id: true,
-  createdAt: true
-});
-var insertProfileSchema = createInsertSchema(profiles).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true
-});
-var insertEducationSchema = createInsertSchema(education).omit({
-  id: true,
-  createdAt: true
-});
-var insertProjectSchema = createInsertSchema(projects).omit({
-  id: true,
-  createdAt: true
-});
-var insertSkillSchema = createInsertSchema(skills).omit({
-  id: true,
-  createdAt: true
-});
-var insertExperienceSchema = createInsertSchema(experiences).omit({
-  id: true,
-  createdAt: true
-});
-var insertCreditPurchaseSchema = createInsertSchema(creditPurchases).omit({
-  id: true,
-  purchaseDate: true
-});
-var FIELD_LIMITS = {
-  profile: {
-    name: { min: 2, max: 50 },
-    email: { min: 5, max: 254 },
-    bio: { min: 10, max: 1e3 }
-  },
-  education: {
-    degree: { min: 2, max: 120 },
-    university: { min: 2, max: 150 },
-    duration: { min: 4, max: 50 }
-  },
-  project: {
-    name: { min: 2, max: 120 },
-    duration: { min: 4, max: 50 },
-    description: { min: 10, max: 1e3 },
-    link: { min: 10, max: 500 }
-  },
-  skill: {
-    name: { min: 1, max: 60 }
-  },
-  experience: {
-    company: { min: 2, max: 120 },
-    role: { min: 2, max: 120 },
-    duration: { min: 4, max: 50 },
-    description: { min: 10, max: 1500 }
+var users, subscriptions, creditPurchases, profiles, education, projects, skills, experiences, checkouts, stripeEvents, saveRequests, files, usersRelations, subscriptionsRelations, profilesRelations, educationRelations, projectsRelations, skillsRelations, experiencesRelations, creditPurchasesRelations, insertUserSchema, insertSubscriptionSchema, insertProfileSchema, insertEducationSchema, insertProjectSchema, insertSkillSchema, insertExperienceSchema, insertCreditPurchaseSchema, FIELD_LIMITS;
+var init_schema = __esm({
+  "shared/schema.ts"() {
+    "use strict";
+    users = pgTable("users", {
+      id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+      email: varchar("email", { length: 255 }).notNull().unique(),
+      password: text("password").notNull(),
+      username: varchar("username", { length: 100 }),
+      createdAt: timestamp("created_at").defaultNow()
+    });
+    subscriptions = pgTable(
+      "subscriptions",
+      {
+        id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+        userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+        planType: varchar("plan_type", { length: 20 }).notNull(),
+        // 'Basic' or 'Premium'
+        creditsAllocated: integer("credits_allocated").notNull(),
+        creditsRemaining: integer("credits_remaining").notNull(),
+        cancelAtEnd: boolean("cancel_at_end").notNull().default(false),
+        demo: boolean("demo").default(false).notNull(),
+        active: boolean("active").default(true),
+        startDate: timestamp("start_date").defaultNow(),
+        endDate: timestamp("end_date"),
+        createdAt: timestamp("created_at").defaultNow()
+      },
+      (table) => [
+        uniqueIndex("one_active").on(table.userId).where(sql`active`)
+      ]
+    );
+    creditPurchases = pgTable("credit_purchases", {
+      id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+      userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+      credits: integer("credits").notNull(),
+      amount: integer("amount").notNull(),
+      // Amount in paise
+      checkoutId: uuid("checkout_id").references(() => checkouts.id),
+      paymentIntent: text("payment_intent"),
+      purchaseDate: timestamp("purchase_date").defaultNow()
+    }, (t) => [
+      uniqueIndex("credit_purchase_checkout").on(t.checkoutId),
+      uniqueIndex("credit_purchase_payment").on(t.paymentIntent)
+    ]);
+    profiles = pgTable("profiles", {
+      id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+      userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull().unique(),
+      name: varchar("name", { length: 255 }),
+      email: varchar("email", { length: 255 }),
+      phone: text("phone"),
+      location: text("location"),
+      title: text("title"),
+      linkedin: text("linkedin"),
+      website: text("website"),
+      github: text("github"),
+      bio: text("bio"),
+      photoUrl: text("photo_url"),
+      cvUrl: text("cv_url"),
+      shareSlug: varchar("share_slug", { length: 100 }).unique(),
+      updatedAt: timestamp("updated_at").defaultNow(),
+      createdAt: timestamp("created_at").defaultNow()
+    });
+    education = pgTable(
+      "education",
+      {
+        fingerprint: text("fingerprint"),
+        id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+        userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+        specialization: text("specialization"),
+        startYear: integer("start_year"),
+        endYear: integer("end_year"),
+        pursuing: boolean("pursuing").default(false),
+        degree: varchar("degree", { length: 255 }),
+        university: varchar("university", { length: 255 }),
+        duration: varchar("duration", { length: 100 }),
+        cgpa: varchar("cgpa", { length: 10 }),
+        cgpaScale: varchar("cgpa_scale", { length: 10 }),
+        percentage: varchar("percentage", { length: 10 }),
+        createdAt: timestamp("created_at").defaultNow()
+      },
+      (table) => [uniqueIndex("unique_education").on(table.userId, table.fingerprint)]
+    );
+    projects = pgTable(
+      "projects",
+      {
+        fingerprint: text("fingerprint"),
+        id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+        userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+        name: varchar("name", { length: 255 }),
+        role: varchar("role", { length: 100 }),
+        description: text("description"),
+        technologies: text("technologies"),
+        link: text("link"),
+        githubUrl: text("github_url"),
+        startDate: varchar("start_date", { length: 20 }),
+        endDate: varchar("end_date", { length: 20 }),
+        duration: varchar("duration", { length: 100 }),
+        createdAt: timestamp("created_at").defaultNow()
+      },
+      (table) => [uniqueIndex("unique_projects").on(table.userId, table.fingerprint)]
+    );
+    skills = pgTable(
+      "skills",
+      {
+        fingerprint: text("fingerprint"),
+        id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+        userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+        name: varchar("name", { length: 100 }),
+        proficiency: varchar("proficiency", { length: 50 }),
+        // 'Beginner', 'Intermediate', 'Advanced', 'Expert'
+        createdAt: timestamp("created_at").defaultNow()
+      },
+      (table) => [uniqueIndex("unique_skills").on(table.userId, table.fingerprint)]
+    );
+    experiences = pgTable(
+      "experiences",
+      {
+        fingerprint: text("fingerprint"),
+        id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
+        userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+        role: varchar("role", { length: 255 }),
+        company: varchar("company", { length: 255 }),
+        employmentType: varchar("employment_type", { length: 50 }),
+        location: varchar("location", { length: 150 }),
+        startDate: varchar("start_date", { length: 20 }),
+        endDate: varchar("end_date", { length: 20 }),
+        currentlyWorking: boolean("currently_working").default(false),
+        duration: varchar("duration", { length: 100 }),
+        description: text("description"),
+        createdAt: timestamp("created_at").defaultNow()
+      },
+      (table) => [uniqueIndex("unique_experiences").on(table.userId, table.fingerprint)]
+    );
+    checkouts = pgTable(
+      "checkouts",
+      {
+        id: uuid("id").defaultRandom().primaryKey(),
+        userId: uuid("user_id").notNull().references(() => users.id),
+        product: text("product").notNull(),
+        amount: integer("amount").notNull(),
+        currency: text("currency").notNull().default("INR"),
+        credits: integer("credits").notNull(),
+        status: text("status").notNull().default("pending"),
+        previousId: uuid("previous_id"),
+        provider: text("provider"),
+        sessionId: text("session_id"),
+        paymentIntent: text("payment_intent"),
+        subscriptionId: uuid("subscription_id").references(() => subscriptions.id),
+        settledAt: timestamp("settled_at", { withTimezone: true }),
+        createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+      },
+      (t) => [
+        uniqueIndex("pending_order").on(t.userId, t.product).where(sql`status='pending'`),
+        uniqueIndex("checkout_session").on(t.sessionId),
+        uniqueIndex("checkout_payment").on(t.paymentIntent),
+        uniqueIndex("checkout_subscription").on(t.subscriptionId),
+        uniqueIndex("one_stripe_checkout").on(t.userId).where(sql`provider='stripe_test' AND status IN ('creating','open','processing','review')`)
+      ]
+    );
+    stripeEvents = pgTable("stripe_events", {
+      eventId: text("event_id").primaryKey(),
+      checkoutId: uuid("checkout_id").notNull().references(() => checkouts.id),
+      eventType: text("event_type").notNull(),
+      receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull()
+    });
+    saveRequests = pgTable(
+      "save_requests",
+      {
+        userId: uuid("user_id").notNull().references(() => users.id),
+        requestId: uuid("request_id").notNull(),
+        digest: text("digest").notNull()
+      },
+      (t) => [primaryKey({ columns: [t.userId, t.requestId] })]
+    );
+    files = pgTable("uploaded_files", {
+      url: text("url").primaryKey(),
+      userId: uuid("user_id").notNull().references(() => users.id),
+      kind: text("kind").notNull()
+    });
+    usersRelations = relations(users, ({ one, many }) => ({
+      subscriptions: many(subscriptions),
+      profile: one(profiles),
+      education: many(education),
+      projects: many(projects),
+      skills: many(skills),
+      experiences: many(experiences),
+      creditPurchases: many(creditPurchases)
+    }));
+    subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+      user: one(users, { fields: [subscriptions.userId], references: [users.id] })
+    }));
+    profilesRelations = relations(profiles, ({ one }) => ({
+      user: one(users, { fields: [profiles.userId], references: [users.id] })
+    }));
+    educationRelations = relations(education, ({ one }) => ({
+      user: one(users, { fields: [education.userId], references: [users.id] })
+    }));
+    projectsRelations = relations(projects, ({ one }) => ({
+      user: one(users, { fields: [projects.userId], references: [users.id] })
+    }));
+    skillsRelations = relations(skills, ({ one }) => ({
+      user: one(users, { fields: [skills.userId], references: [users.id] })
+    }));
+    experiencesRelations = relations(experiences, ({ one }) => ({
+      user: one(users, { fields: [experiences.userId], references: [users.id] })
+    }));
+    creditPurchasesRelations = relations(creditPurchases, ({ one }) => ({
+      user: one(users, { fields: [creditPurchases.userId], references: [users.id] })
+    }));
+    insertUserSchema = createInsertSchema(users).omit({
+      id: true,
+      createdAt: true
+    });
+    insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+      id: true,
+      createdAt: true
+    });
+    insertProfileSchema = createInsertSchema(profiles).omit({
+      id: true,
+      createdAt: true,
+      updatedAt: true
+    });
+    insertEducationSchema = createInsertSchema(education).omit({
+      id: true,
+      createdAt: true
+    });
+    insertProjectSchema = createInsertSchema(projects).omit({
+      id: true,
+      createdAt: true
+    });
+    insertSkillSchema = createInsertSchema(skills).omit({
+      id: true,
+      createdAt: true
+    });
+    insertExperienceSchema = createInsertSchema(experiences).omit({
+      id: true,
+      createdAt: true
+    });
+    insertCreditPurchaseSchema = createInsertSchema(creditPurchases).omit({
+      id: true,
+      purchaseDate: true
+    });
+    FIELD_LIMITS = {
+      profile: {
+        name: { min: 2, max: 50 },
+        email: { min: 5, max: 254 },
+        bio: { min: 10, max: 1e3 }
+      },
+      education: {
+        degree: { min: 2, max: 120 },
+        university: { min: 2, max: 150 },
+        duration: { min: 4, max: 50 }
+      },
+      project: {
+        name: { min: 2, max: 120 },
+        duration: { min: 4, max: 50 },
+        description: { min: 10, max: 1e3 },
+        link: { min: 10, max: 500 }
+      },
+      skill: {
+        name: { min: 1, max: 60 }
+      },
+      experience: {
+        company: { min: 2, max: 120 },
+        role: { min: 2, max: 120 },
+        duration: { min: 4, max: 50 },
+        description: { min: 10, max: 1500 }
+      }
+    };
   }
-};
+});
+
+// server/db.ts
+var db_exports = {};
+__export(db_exports, {
+  db: () => db,
+  ensureLocalSchema: () => ensureLocalSchema,
+  pgliteClient: () => pgliteClient,
+  pool: () => pool
+});
+import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
+import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
+import pg from "pg";
+import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
+import ws from "ws";
+import fs from "fs";
+import path from "path";
+async function ensureLocalSchema() {
+  if (!pgliteClient) return;
+  await pgliteClient.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      email varchar(255) NOT NULL UNIQUE,
+      password text NOT NULL,
+      username varchar(100),
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS subscriptions (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      plan_type varchar(20) NOT NULL,
+      credits_allocated integer NOT NULL,
+      credits_remaining integer NOT NULL,
+      active boolean DEFAULT true,
+      start_date timestamp DEFAULT now(),
+      end_date timestamp,
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS credit_purchases (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      credits integer NOT NULL,
+      amount integer NOT NULL,
+      purchase_date timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS profiles (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+      name varchar(255),
+      email varchar(255),
+      bio text,
+      photo_url text,
+      cv_url text,
+      share_slug varchar(100) UNIQUE,
+      updated_at timestamp DEFAULT now(),
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS education (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      degree varchar(255),
+      university varchar(255),
+      duration varchar(100),
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS projects (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name varchar(255),
+      description text,
+      link text,
+      duration varchar(100),
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS skills (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name varchar(100),
+      proficiency varchar(50),
+      created_at timestamp DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS experiences (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      role varchar(255),
+      company varchar(255),
+      duration varchar(100),
+      description text,
+      created_at timestamp DEFAULT now()
+    );
+
+  `);
+  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
+  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
+  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
+}
+var databaseUrl, pool, pgliteClient, db;
+var init_db = __esm({
+  "server/db.ts"() {
+    "use strict";
+    init_schema();
+    databaseUrl = process.env.DATABASE_URL;
+    pool = null;
+    pgliteClient = null;
+    if (databaseUrl) {
+      const isNeon = databaseUrl.includes("neon.tech");
+      if (isNeon) {
+        neonConfig.webSocketConstructor = ws;
+        pool = new NeonPool({ connectionString: databaseUrl });
+        db = drizzleNeon({ client: pool, schema: schema_exports });
+      } else {
+        pool = new pg.Pool({ connectionString: databaseUrl });
+        db = drizzlePg(pool, { schema: schema_exports });
+      }
+    } else {
+      const dataDir = process.env.NODE_ENV === "test" ? "memory://" : process.env.VERCEL ? path.resolve("/tmp", ".local", "pgdata") : path.resolve(process.cwd(), ".local", "pgdata");
+      if (dataDir !== "memory://") fs.mkdirSync(dataDir, { recursive: true });
+      pgliteClient = new PGlite(dataDir);
+      db = drizzlePglite(pgliteClient, { schema: schema_exports });
+    }
+  }
+});
+
+// api/handler.ts
+import express from "express";
+
+// server/routes.ts
+init_schema();
+import { raw } from "express";
+import { createServer } from "node:http";
+import path3 from "node:path";
+import fs3 from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { z as z6 } from "zod";
+import { eq as eq4, or, and as and4 } from "drizzle-orm";
 
 // shared/profile.ts
 import { z } from "zod";
@@ -678,122 +824,8 @@ function duplicateKey(section, row) {
   }
 }
 
-// server/db.ts
-import { Pool as NeonPool, neonConfig } from "@neondatabase/serverless";
-import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
-import pg from "pg";
-import { drizzle as drizzlePg } from "drizzle-orm/node-postgres";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
-import ws from "ws";
-import fs from "fs";
-import path from "path";
-var databaseUrl = process.env.DATABASE_URL;
-var pool = null;
-var pgliteClient = null;
-var db;
-if (databaseUrl) {
-  const isNeon = databaseUrl.includes("neon.tech");
-  if (isNeon) {
-    neonConfig.webSocketConstructor = ws;
-    pool = new NeonPool({ connectionString: databaseUrl });
-    db = drizzleNeon({ client: pool, schema: schema_exports });
-  } else {
-    pool = new pg.Pool({ connectionString: databaseUrl });
-    db = drizzlePg(pool, { schema: schema_exports });
-  }
-} else {
-  const dataDir = process.env.NODE_ENV === "test" ? "memory://" : process.env.VERCEL ? path.resolve("/tmp", ".local", "pgdata") : path.resolve(process.cwd(), ".local", "pgdata");
-  if (dataDir !== "memory://") fs.mkdirSync(dataDir, { recursive: true });
-  pgliteClient = new PGlite(dataDir);
-  db = drizzlePglite(pgliteClient, { schema: schema_exports });
-}
-async function ensureLocalSchema() {
-  if (!pgliteClient) return;
-  await pgliteClient.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      email varchar(255) NOT NULL UNIQUE,
-      password text NOT NULL,
-      username varchar(100),
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS subscriptions (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      plan_type varchar(20) NOT NULL,
-      credits_allocated integer NOT NULL,
-      credits_remaining integer NOT NULL,
-      active boolean DEFAULT true,
-      start_date timestamp DEFAULT now(),
-      end_date timestamp,
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS credit_purchases (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      credits integer NOT NULL,
-      amount integer NOT NULL,
-      purchase_date timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS profiles (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-      name varchar(255),
-      email varchar(255),
-      bio text,
-      photo_url text,
-      cv_url text,
-      share_slug varchar(100) UNIQUE,
-      updated_at timestamp DEFAULT now(),
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS education (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      degree varchar(255),
-      university varchar(255),
-      duration varchar(100),
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS projects (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name varchar(255),
-      description text,
-      link text,
-      duration varchar(100),
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS skills (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      name varchar(100),
-      proficiency varchar(50),
-      created_at timestamp DEFAULT now()
-    );
-
-    CREATE TABLE IF NOT EXISTS experiences (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      role varchar(255),
-      company varchar(255),
-      duration varchar(100),
-      description text,
-      created_at timestamp DEFAULT now()
-    );
-
-  `);
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
-  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
-}
+// server/routes.ts
+init_db();
 
 // server/auth.ts
 import passport from "passport";
@@ -806,6 +838,8 @@ import { promisify } from "node:util";
 import { z as z3 } from "zod";
 
 // server/storage.ts
+init_schema();
+init_db();
 import { eq, and, asc, sql as sql2 } from "drizzle-orm";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
@@ -1030,9 +1064,14 @@ function getTokenSecret() {
   }
 }
 var tokenSecret = getTokenSecret();
-function signAuthToken(userId) {
+function signAuthToken(user) {
   const payload = Buffer.from(
-    JSON.stringify({ id: userId, exp: Date.now() + 864e5 })
+    JSON.stringify({
+      id: user.id,
+      email: user.email,
+      username: user.username ?? null,
+      exp: Date.now() + 864e5
+    })
   ).toString("base64url");
   const sig = createHmac("sha256", tokenSecret).update(payload).digest("base64url");
   return `${payload}.${sig}`;
@@ -1046,8 +1085,8 @@ function verifyAuthToken(token) {
   if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof data?.id === "string" && typeof data?.exp === "number" && data.exp > Date.now()) {
-      return data.id;
+    if (typeof data?.id === "string" && typeof data?.email === "string" && typeof data?.exp === "number" && data.exp > Date.now()) {
+      return { id: data.id, email: data.email, username: data.username ?? null };
     }
   } catch {
     return null;
@@ -1088,10 +1127,21 @@ function setupAuth(app2) {
     if (!req.user) {
       const auth = req.get("Authorization");
       if (auth?.startsWith("Bearer ")) {
-        const userId = verifyAuthToken(auth.slice(7).trim());
-        if (userId) {
+        const claims = verifyAuthToken(auth.slice(7).trim());
+        if (claims) {
           try {
-            const user = await storage.getUser(userId);
+            let user = await storage.getUser(claims.id);
+            if (!user && !process.env.DATABASE_URL) {
+              const { db: db2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+              const { users: users2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+              await db2.insert(users2).values({
+                id: claims.id,
+                email: claims.email,
+                username: claims.username,
+                password: "token-restored"
+              }).onConflictDoNothing();
+              user = await storage.getUser(claims.id);
+            }
             if (user) req.user = identity(user);
           } catch {
           }
@@ -1139,7 +1189,7 @@ function setupAuth(app2) {
       );
       req.login(
         user,
-        (err) => err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user.id) })
+        (err) => err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user) })
       );
     } catch (e) {
       if (e.code === "23505") return res.status(409).json({ message: "Email already registered" });
@@ -1158,7 +1208,7 @@ function setupAuth(app2) {
       if (!user) return res.status(401).json({ message: "Incorrect email or password" });
       req.login(
         user,
-        (e) => e ? next(e) : res.json({ ...user, token: signAuthToken(user.id) })
+        (e) => e ? next(e) : res.json({ ...user, token: signAuthToken(user) })
       );
     })(req, res, next);
   });
@@ -1174,6 +1224,7 @@ function setupAuth(app2) {
 }
 
 // server/billing.ts
+init_schema();
 import { eq as eq2, and as and2, desc, sql as sql3, gte } from "drizzle-orm";
 import { z as z4 } from "zod";
 var demo = !process.env.DATABASE_URL && process.env.NODE_ENV === "test" || !!process.env.VERCEL && !process.env.STRIPE_SECRET_KEY || process.argv.includes("--demo") && !process.env.DATABASE_URL && (process.env.NODE_ENV || "development") === "development" && (!process.env.HOST || process.env.HOST === "127.0.0.1");
@@ -1250,7 +1301,12 @@ async function topup(tx, userId, input) {
   return pack;
 }
 
+// server/routes.ts
+init_schema();
+
 // server/stripe.ts
+init_schema();
+init_db();
 import Stripe from "stripe";
 import { and as and3, eq as eq3, inArray, sql as sql4 } from "drizzle-orm";
 import { z as z5 } from "zod";
@@ -1791,6 +1847,7 @@ async function registerRoutes(app2) {
 }
 
 // api/handler.ts
+init_db();
 var app = express();
 app.set("trust proxy", 1);
 registerStripeWebhook(app);

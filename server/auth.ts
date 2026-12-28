@@ -43,15 +43,20 @@ function getTokenSecret(): string {
 
 const tokenSecret = getTokenSecret();
 
-function signAuthToken(userId: string): string {
+function signAuthToken(user: Identity): string {
   const payload = Buffer.from(
-    JSON.stringify({ id: userId, exp: Date.now() + 86400000 }),
+    JSON.stringify({
+      id: user.id,
+      email: user.email,
+      username: user.username ?? null,
+      exp: Date.now() + 86400000,
+    }),
   ).toString("base64url");
   const sig = createHmac("sha256", tokenSecret).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
-function verifyAuthToken(token: string): string | null {
+function verifyAuthToken(token: string): Identity | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -60,8 +65,13 @@ function verifyAuthToken(token: string): string | null {
   if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof data?.id === "string" && typeof data?.exp === "number" && data.exp > Date.now()) {
-      return data.id;
+    if (
+      typeof data?.id === "string" &&
+      typeof data?.email === "string" &&
+      typeof data?.exp === "number" &&
+      data.exp > Date.now()
+    ) {
+      return { id: data.id, email: data.email, username: data.username ?? null };
     }
   } catch {
     return null;
@@ -121,10 +131,24 @@ export function setupAuth(app: Express) {
     if (!req.user) {
       const auth = req.get("Authorization");
       if (auth?.startsWith("Bearer ")) {
-        const userId = verifyAuthToken(auth.slice(7).trim());
-        if (userId) {
+        const claims = verifyAuthToken(auth.slice(7).trim());
+        if (claims) {
           try {
-            const user = await storage.getUser(userId);
+            let user = await storage.getUser(claims.id);
+            if (!user && !process.env.DATABASE_URL) {
+              const { db } = await import("./db");
+              const { users } = await import("@shared/schema");
+              await db
+                .insert(users)
+                .values({
+                  id: claims.id,
+                  email: claims.email,
+                  username: claims.username,
+                  password: "token-restored",
+                })
+                .onConflictDoNothing();
+              user = await storage.getUser(claims.id);
+            }
             if (user) req.user = identity(user);
           } catch {
             // ignore token lookup errors
@@ -172,7 +196,7 @@ export function setupAuth(app: Express) {
         await storage.createUser({ email, username, password: hash.toString("hex") + "." + salt }),
       );
       req.login(user, (err) =>
-        err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user.id) }),
+        err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user) }),
       );
     } catch (e: any) {
       if (e.code === "23505") return res.status(409).json({ message: "Email already registered" });
@@ -198,7 +222,7 @@ export function setupAuth(app: Express) {
       if (err) return next(err);
       if (!user) return res.status(401).json({ message: "Incorrect email or password" });
       req.login(user, (e) =>
-        e ? next(e) : res.json({ ...user, token: signAuthToken(user.id) }),
+        e ? next(e) : res.json({ ...user, token: signAuthToken(user) }),
       );
     })(req, res, next);
   });
