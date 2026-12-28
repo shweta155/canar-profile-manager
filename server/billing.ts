@@ -6,12 +6,15 @@ import { PROFILE_SAVE_COST } from "@shared/profile";
 
 export const demo =
   (!process.env.DATABASE_URL && process.env.NODE_ENV === "test") ||
+  (!!process.env.VERCEL && !process.env.STRIPE_SECRET_KEY) ||
   (process.argv.includes("--demo") &&
     !process.env.DATABASE_URL &&
     (process.env.NODE_ENV || "development") === "development" &&
     (!process.env.HOST || process.env.HOST === "127.0.0.1"));
 export const razorpayDemo =
-  demo && process.argv.includes("--demo") && (process.env.NODE_ENV || "development") !== "test";
+  demo &&
+  (process.env.NODE_ENV || "development") !== "test" &&
+  (process.argv.includes("--demo") || (!!process.env.VERCEL && !process.env.STRIPE_SECRET_KEY));
 const features = ["Unlimited PDF exports", "Public profile sharing", "Photo and CV uploads"];
 export const plans = [
   { id: "basic", name: "Basic", price: 199900, credits: 500, features },

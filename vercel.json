@@ -1,9 +1,14 @@
 {
-  "buildCommand": "vite build",
+  "buildCommand": "vite build && npx esbuild api/handler.ts --platform=node --packages=external --bundle --format=esm --outfile=api/index.mjs",
   "outputDirectory": "dist/public",
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "migrations/**"
+    }
+  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/uploads/(.*)", "destination": "/api" },
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/uploads/(.*)", "destination": "/api/index.mjs" },
     { "source": "/((?!api/|uploads/|assets/).*)", "destination": "/index.html" }
   ]
 }

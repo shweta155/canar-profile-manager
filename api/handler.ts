@@ -3,6 +3,7 @@ import { registerRoutes, registerStripeWebhook } from "../server/routes";
 import { ensureLocalSchema } from "../server/db";
 
 const app = express();
+app.set("trust proxy", 1);
 registerStripeWebhook(app);
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: false }));
