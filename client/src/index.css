@@ -64,4 +64,15 @@
     pointer-events: none !important;
     z-index: -1 !important;
   }
+
+  select.appearance-none {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    background-image: none !important;
+  }
+
+  select.appearance-none::picker-icon {
+    display: none !important;
+  }
 }
