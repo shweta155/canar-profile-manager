@@ -27,7 +27,11 @@ if (databaseUrl) {
   }
 } else {
   const dataDir =
-    process.env.NODE_ENV === "test" ? "memory://" : path.resolve(process.cwd(), ".local", "pgdata");
+    process.env.NODE_ENV === "test"
+      ? "memory://"
+      : process.env.VERCEL
+        ? path.resolve("/tmp", ".local", "pgdata")
+        : path.resolve(process.cwd(), ".local", "pgdata");
   if (dataDir !== "memory://") fs.mkdirSync(dataDir, { recursive: true });
   pgliteClient = new PGlite(dataDir);
   db = drizzlePglite(pgliteClient, { schema });

@@ -68,7 +68,9 @@ function write(key: "profile" | Section, body: (req: Request) => unknown) {
   );
 }
 
-const uploads = path.resolve(".local", "uploads");
+const uploads = process.env.VERCEL
+  ? path.resolve("/tmp", ".local", "uploads")
+  : path.resolve(".local", "uploads");
 const signatures: Record<string, string> = {
   ".jpg": "ffd8ff",
   ".jpeg": "ffd8ff",

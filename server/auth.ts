@@ -24,7 +24,9 @@ const identity = ({ id, email, username }: User): Identity => ({ id, email, user
 function getTokenSecret(): string {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
   if (process.env.NODE_ENV === "test") return randomBytes(32).toString("hex");
-  const secretPath = path.resolve(process.cwd(), ".local", "token.secret");
+  const secretPath = process.env.VERCEL
+    ? path.resolve("/tmp", ".local", "token.secret")
+    : path.resolve(process.cwd(), ".local", "token.secret");
   try {
     return fs.readFileSync(secretPath, "utf8").trim();
   } catch {
