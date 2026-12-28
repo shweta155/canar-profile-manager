@@ -236,7 +236,8 @@ var init_schema = __esm({
     files = pgTable("uploaded_files", {
       url: text("url").primaryKey(),
       userId: uuid("user_id").notNull().references(() => users.id),
-      kind: text("kind").notNull()
+      kind: text("kind").notNull(),
+      data: text("data")
     });
     usersRelations = relations(users, ({ one, many }) => ({
       subscriptions: many(subscriptions),
@@ -433,6 +434,7 @@ async function ensureLocalSchema() {
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
+  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
 }
 var databaseUrl, pool, pgliteClient, db;
 var init_db = __esm({
@@ -1123,11 +1125,22 @@ function setupAuth(app2) {
     })
   );
   app2.use(passport.initialize(), passport.session());
+  function readCookieToken(cookieHeader) {
+    if (!cookieHeader) return null;
+    for (const part of cookieHeader.split(";")) {
+      const idx = part.indexOf("=");
+      if (idx > 0 && part.slice(0, idx).trim() === "canar_token") {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      }
+    }
+    return null;
+  }
   app2.use(async (req, _res, next) => {
     if (!req.user) {
       const auth = req.get("Authorization");
-      if (auth?.startsWith("Bearer ")) {
-        const claims = verifyAuthToken(auth.slice(7).trim());
+      const rawToken = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : readCookieToken(req.get("cookie"));
+      if (rawToken) {
+        const claims = verifyAuthToken(rawToken);
         if (claims) {
           try {
             let user = await storage.getUser(claims.id);
@@ -1187,10 +1200,17 @@ function setupAuth(app2) {
       const user = identity(
         await storage.createUser({ email, username, password: hash.toString("hex") + "." + salt })
       );
-      req.login(
-        user,
-        (err) => err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user) })
-      );
+      req.login(user, (err) => {
+        if (err) return next(err);
+        const token = signAuthToken(user);
+        res.cookie("canar_token", token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: production,
+          maxAge: 864e5
+        });
+        res.status(201).json({ ...user, token });
+      });
     } catch (e) {
       if (e.code === "23505") return res.status(409).json({ message: "Email already registered" });
       next(e);
@@ -1206,17 +1226,24 @@ function setupAuth(app2) {
     passport.authenticate("local", (err, user) => {
       if (err) return next(err);
       if (!user) return res.status(401).json({ message: "Incorrect email or password" });
-      req.login(
-        user,
-        (e) => e ? next(e) : res.json({ ...user, token: signAuthToken(user) })
-      );
+      req.login(user, (e) => {
+        if (e) return next(e);
+        const token = signAuthToken(user);
+        res.cookie("canar_token", token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: production,
+          maxAge: 864e5
+        });
+        res.json({ ...user, token });
+      });
     })(req, res, next);
   });
   app2.post("/api/logout", requireAuth, (req, res, next) => {
     req.logout(
       (err) => err ? next(err) : req.session.destroy((e) => {
         if (e) return next(e);
-        res.clearCookie("connect.sid").sendStatus(204);
+        res.clearCookie("connect.sid").clearCookie("canar_token").sendStatus(204);
       })
     );
   });
@@ -1662,7 +1689,18 @@ async function registerRoutes(app2) {
       res.set("X-Content-Type-Options", "nosniff");
       if (!/\.(png|jpe?g)$/i.test(name) && !(req.query.inline === "1" && /\.pdf$/i.test(name)))
         res.attachment(name);
-      res.sendFile(name, { root: uploads, cacheControl: false });
+      const filePath = path3.join(uploads, name);
+      try {
+        await fs3.access(filePath);
+        return res.sendFile(name, { root: uploads, cacheControl: false });
+      } catch {
+        const [stored] = await db.select({ data: files.data }).from(files).where(eq4(files.url, url));
+        if (!stored?.data) return res.sendStatus(404);
+        const ext = path3.extname(name).toLowerCase();
+        const mime = ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".pdf" ? "application/pdf" : ext === ".doc" ? "application/msword" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        res.type(mime);
+        return res.send(Buffer.from(stored.data, "base64"));
+      }
     } catch (e) {
       next(e);
     }
@@ -1838,7 +1876,12 @@ async function registerRoutes(app2) {
       await fs3.mkdir(uploads, { recursive: true });
       await fs3.writeFile(path3.join(uploads, name), file, { flag: "wx" });
       const url = "/uploads/" + name;
-      await db.insert(files).values({ url, kind, userId: req.user.id });
+      await db.insert(files).values({
+        url,
+        kind,
+        userId: req.user.id,
+        data: file.toString("base64")
+      });
       return { url };
     })
   );

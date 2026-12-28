@@ -127,11 +127,25 @@ export function setupAuth(app: Express) {
     }),
   );
   app.use(passport.initialize(), passport.session());
+function readCookieToken(cookieHeader?: string): string | null {
+  if (!cookieHeader) return null;
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx > 0 && part.slice(0, idx).trim() === "canar_token") {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
   app.use(async (req, _res, next) => {
     if (!req.user) {
       const auth = req.get("Authorization");
-      if (auth?.startsWith("Bearer ")) {
-        const claims = verifyAuthToken(auth.slice(7).trim());
+      const rawToken = auth?.startsWith("Bearer ")
+        ? auth.slice(7).trim()
+        : readCookieToken(req.get("cookie"));
+      if (rawToken) {
+        const claims = verifyAuthToken(rawToken);
         if (claims) {
           try {
             let user = await storage.getUser(claims.id);
@@ -195,9 +209,17 @@ export function setupAuth(app: Express) {
       const user = identity(
         await storage.createUser({ email, username, password: hash.toString("hex") + "." + salt }),
       );
-      req.login(user, (err) =>
-        err ? next(err) : res.status(201).json({ ...user, token: signAuthToken(user) }),
-      );
+      req.login(user, (err) => {
+        if (err) return next(err);
+        const token = signAuthToken(user);
+        res.cookie("canar_token", token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: production,
+          maxAge: 86400000,
+        });
+        res.status(201).json({ ...user, token });
+      });
     } catch (e: any) {
       if (e.code === "23505") return res.status(409).json({ message: "Email already registered" });
       next(e);
@@ -221,9 +243,17 @@ export function setupAuth(app: Express) {
     passport.authenticate("local", (err: unknown, user: Identity | false) => {
       if (err) return next(err);
       if (!user) return res.status(401).json({ message: "Incorrect email or password" });
-      req.login(user, (e) =>
-        e ? next(e) : res.json({ ...user, token: signAuthToken(user) }),
-      );
+      req.login(user, (e) => {
+        if (e) return next(e);
+        const token = signAuthToken(user);
+        res.cookie("canar_token", token, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: production,
+          maxAge: 86400000,
+        });
+        res.json({ ...user, token });
+      });
     })(req, res, next);
   });
   app.post("/api/logout", requireAuth, (req, res, next) => {
@@ -232,7 +262,7 @@ export function setupAuth(app: Express) {
         ? next(err)
         : req.session.destroy((e) => {
             if (e) return next(e);
-            res.clearCookie("connect.sid").sendStatus(204);
+            res.clearCookie("connect.sid").clearCookie("canar_token").sendStatus(204);
           }),
     );
   });

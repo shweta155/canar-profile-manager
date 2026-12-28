@@ -122,7 +122,30 @@ export async function registerRoutes(app: Express) {
       res.set("X-Content-Type-Options", "nosniff");
       if (!/\.(png|jpe?g)$/i.test(name) && !(req.query.inline === "1" && /\.pdf$/i.test(name)))
         res.attachment(name);
-      res.sendFile(name, { root: uploads, cacheControl: false });
+      const filePath = path.join(uploads, name);
+      try {
+        await fs.access(filePath);
+        return res.sendFile(name, { root: uploads, cacheControl: false });
+      } catch {
+        const [stored] = await db
+          .select({ data: files.data })
+          .from(files)
+          .where(eq(files.url, url));
+        if (!stored?.data) return res.sendStatus(404);
+        const ext = path.extname(name).toLowerCase();
+        const mime =
+          ext === ".png"
+            ? "image/png"
+            : ext === ".jpg" || ext === ".jpeg"
+              ? "image/jpeg"
+              : ext === ".pdf"
+                ? "application/pdf"
+                : ext === ".doc"
+                  ? "application/msword"
+                  : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        res.type(mime);
+        return res.send(Buffer.from(stored.data, "base64"));
+      }
     } catch (e) {
       next(e);
     }
@@ -326,7 +349,12 @@ export async function registerRoutes(app: Express) {
       await fs.mkdir(uploads, { recursive: true });
       await fs.writeFile(path.join(uploads, name), file, { flag: "wx" });
       const url = "/uploads/" + name;
-      await db.insert(files).values({ url, kind, userId: req.user!.id });
+      await db.insert(files).values({
+        url,
+        kind,
+        userId: req.user!.id,
+        data: file.toString("base64"),
+      });
       return { url };
     }),
   );

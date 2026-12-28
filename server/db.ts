@@ -123,6 +123,7 @@ export async function ensureLocalSchema() {
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/001_canar.sql"), "utf8"));
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/002_stripe_test.sql"), "utf8"));
   await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/003_validation_fields.sql"), "utf8"));
+  await pgliteClient.exec(fs.readFileSync(path.resolve("migrations/004_upload_data.sql"), "utf8"));
 }
 
 export { pool, db, pgliteClient };

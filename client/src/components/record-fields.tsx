@@ -1,5 +1,5 @@
-import { useState, useId, useRef } from "react";
-import { ChevronDown, Calendar } from "lucide-react";
+import { useState, useId } from "react";
+import { Calendar } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -105,10 +105,9 @@ const skills = [
 export type Row = Record<string, any>;
 type Change = (data: Row) => void;
 
-const selectStyle =
-  "appearance-none block h-10 w-full rounded-md border border-input pl-3 pr-8 bg-white text-sm";
+const selectStyle = "h-10 w-full rounded-md border border-input px-3 bg-white text-sm";
 const errorSelectStyle =
-  "appearance-none block h-10 w-full rounded-md border border-red-500 pl-3 pr-8 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500";
+  "h-10 w-full rounded-md border border-red-500 px-3 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-red-500";
 const invalidInputClass = "border-red-500 focus-visible:ring-red-500";
 
 function FieldLabel({
@@ -277,32 +276,26 @@ function Year({
   return (
     <div>
       <FieldLabel htmlFor={id} label={label} required={required} />
-      <div className="relative">
-        <select
-          id={id}
-          className={
-            (error ? errorSelectStyle : selectStyle) +
-            (disabled ? " cursor-not-allowed bg-slate-100 text-slate-400 opacity-75" : "")
-          }
-          disabled={disabled}
-          title={disabled ? disabledMessage : undefined}
-          aria-invalid={!!error}
-          value={value || ""}
-          onChange={(e) => onChange(+e.target.value || null)}
-        >
-          <option value="">Select year</option>
-          {value != null && (value < 1900 || value > last) && <option>{value}</option>}
-          {Array.from({ length: last - 1899 }, (_, i) => last - i)
-            .filter((year) => min == null || year >= min)
-            .map((year) => (
-              <option key={year}>{year}</option>
-            ))}
-        </select>
-        <ChevronDown
-          aria-hidden="true"
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-        />
-      </div>
+      <select
+        id={id}
+        className={
+          (error ? errorSelectStyle : selectStyle) +
+          (disabled ? " cursor-not-allowed bg-slate-100 text-slate-400 opacity-75" : "")
+        }
+        disabled={disabled}
+        title={disabled ? disabledMessage : undefined}
+        aria-invalid={!!error}
+        value={value || ""}
+        onChange={(e) => onChange(+e.target.value || null)}
+      >
+        <option value="">Select year</option>
+        {value != null && (value < 1900 || value > last) && <option>{value}</option>}
+        {Array.from({ length: last - 1899 }, (_, i) => last - i)
+          .filter((year) => min == null || year >= min)
+          .map((year) => (
+            <option key={year}>{year}</option>
+          ))}
+      </select>
       {disabled && disabledMessage && (
         <p className="text-xs text-slate-500 mt-1">{disabledMessage}</p>
       )}
@@ -580,32 +573,26 @@ export function RecordFields({
         />
         <div>
           <FieldLabel htmlFor={fieldId + "proficiency"} label="Proficiency" />
-          <div className="relative">
-            <select
-              id={fieldId + "proficiency"}
-              value={row.proficiency || ""}
-              aria-invalid={!!profErr}
-              className={profErr ? errorSelectStyle : selectStyle}
-              onBlur={() => markTouched("proficiency")}
-              onChange={(e) => {
-                markTouched("proficiency");
-                change({ proficiency: e.target.value });
-              }}
-            >
-              <option value="">Select level</option>
-              {row.proficiency &&
-                !(PROFICIENCY_LEVELS as readonly string[]).includes(row.proficiency) && (
-                  <option>{row.proficiency}</option>
-                )}
-              {PROFICIENCY_LEVELS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-            />
-          </div>
+          <select
+            id={fieldId + "proficiency"}
+            value={row.proficiency || ""}
+            aria-invalid={!!profErr}
+            className={profErr ? errorSelectStyle : selectStyle}
+            onBlur={() => markTouched("proficiency")}
+            onChange={(e) => {
+              markTouched("proficiency");
+              change({ proficiency: e.target.value });
+            }}
+          >
+            <option value="">Select level</option>
+            {row.proficiency &&
+              !(PROFICIENCY_LEVELS as readonly string[]).includes(row.proficiency) && (
+                <option>{row.proficiency}</option>
+              )}
+            {PROFICIENCY_LEVELS.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
           <FieldError message={profErr} />
         </div>
       </>
@@ -665,24 +652,18 @@ export function RecordFields({
           {field("cgpa", "CGPA", { placeholder: "e.g. 8.5" })}
           <div>
             <FieldLabel htmlFor={fieldId + "cgpaScale"} label="Grading Scale" />
-            <div className="relative">
-              <select
-                id={fieldId + "cgpaScale"}
-                className={selectStyle}
-                value={row.cgpaScale || "10"}
-                onChange={(e) => change({ cgpaScale: e.target.value })}
-              >
-                {CGPA_SCALES.map((scale) => (
-                  <option key={scale} value={scale}>
-                    Out of {scale}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                aria-hidden="true"
-                className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-              />
-            </div>
+            <select
+              id={fieldId + "cgpaScale"}
+              className={selectStyle}
+              value={row.cgpaScale || "10"}
+              onChange={(e) => change({ cgpaScale: e.target.value })}
+            >
+              {CGPA_SCALES.map((scale) => (
+                <option key={scale} value={scale}>
+                  Out of {scale}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         {field("percentage", "Percentage", { placeholder: "0 - 100" })}
@@ -725,30 +706,24 @@ export function RecordFields({
       {field("company", "Company", { required: true })}
       <div>
         <FieldLabel htmlFor={fieldId + "employmentType"} label="Employment Type" />
-        <div className="relative">
-          <select
-            id={fieldId + "employmentType"}
-            value={row.employmentType || ""}
-            aria-invalid={!!empTypeErr}
-            className={empTypeErr ? errorSelectStyle : selectStyle}
-            onBlur={() => markTouched("employmentType")}
-            onChange={(e) => {
-              markTouched("employmentType");
-              change({ employmentType: e.target.value });
-            }}
-          >
-            <option value="">Select type</option>
-            {EMPLOYMENT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-          />
-        </div>
+        <select
+          id={fieldId + "employmentType"}
+          value={row.employmentType || ""}
+          aria-invalid={!!empTypeErr}
+          className={empTypeErr ? errorSelectStyle : selectStyle}
+          onBlur={() => markTouched("employmentType")}
+          onChange={(e) => {
+            markTouched("employmentType");
+            change({ employmentType: e.target.value });
+          }}
+        >
+          <option value="">Select type</option>
+          {EMPLOYMENT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
         <FieldError message={empTypeErr} />
       </div>
       {field("location", "Location", { placeholder: "e.g. Bengaluru, India" })}

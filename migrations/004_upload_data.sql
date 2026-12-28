@@ -1,0 +1,3 @@
+BEGIN;
+ALTER TABLE uploaded_files ADD COLUMN IF NOT EXISTS data text;
+COMMIT;

@@ -237,6 +237,7 @@ export const files = pgTable("uploaded_files", {
     .notNull()
     .references(() => users.id),
   kind: text("kind").notNull(),
+  data: text("data"),
 });
 
 // Relations
